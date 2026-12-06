@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createApp } from "../src/app.js";
+import app, { createApp } from "../src/app.js";
 
 function createFakePool() {
   const students = [];
@@ -72,6 +72,10 @@ function createFakePool() {
     },
   };
 }
+
+test("default export is an Express handler for serverless deployment", () => {
+  assert.equal(typeof app, "function");
+});
 
 test("student API supports health, validation, search, and the CRUD lifecycle", async (t) => {
   const app = createApp(createFakePool());

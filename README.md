@@ -53,21 +53,17 @@ For external deployment, configure the database connection variables on the back
 
 ## Deploy with Vercel
 
-This repository is configured as two Vercel projects from the same Git repository: the Vite frontend with `frontend` as its project root and the Express API with `backend` as its project root. Use a TiDB Cloud Starter or Essential cluster; a local database at `localhost` is not reachable by deployed functions.
+This repository uses one Vercel project with two services, configured in the root `vercel.json`: `backend` (Express) and `frontend` (Vite). The backend is routed publicly under `/api/*`; all other paths are routed to the frontend. Both services use the same domain. Use a TiDB Cloud Starter or Essential cluster; a local database at `localhost` is not reachable by deployed functions.
 
 1. Create a TiDB Cloud Starter or Essential cluster and a database named `student_management`. Apply `backend\database\schema.sql` to that cluster.
-2. In Vercel, import the repository for the API project and set **Root Directory** to `backend`. Vercel detects the Express app exported from `src\server.js`.
-3. Add the TiDB Cloud integration to the API project only. Choose **General**, select the cluster and `student_management` database, and confirm it created `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD`, and `TIDB_DATABASE`.
-4. Add these variables to the API project for Production and Preview:
+2. Import this repository into Vercel as a single project, keeping the **Root Directory** at the repository root so Vercel reads `vercel.json`.
+3. Add the TiDB Cloud integration to this Vercel project. Choose **General**, select the cluster and `student_management` database, and confirm it created `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD`, and `TIDB_DATABASE`.
+4. Add these variables to the Vercel project for Production and Preview:
    - `TIDB_ENABLE_SSL=true` (required for TiDB Cloud Starter/Essential public connections)
-   - `FRONTEND_ORIGINS` with the exact deployed frontend origin, such as `https://your-frontend.vercel.app`
    - `DB_CONNECTION_LIMIT` set to a small per-function pool size, such as `3`
-5. Deploy the API and copy its deployment origin, for example `https://your-api.vercel.app`.
-6. Create a second Vercel project from the same repository with **Root Directory** set to `frontend`. `frontend\vercel.json` configures the Vite build and `dist` output.
-7. Set `VITE_API_BASE_URL` in the frontend project to the API origin, with no trailing slash, then deploy. This value is public; do not put database credentials in frontend environment variables.
-8. If the frontend URL changes, update `FRONTEND_ORIGINS` on the API project and redeploy it. Add each Preview origin that should be allowed.
+5. Deploy the project. Leave `VITE_API_BASE_URL` unset so the browser uses the shared deployment origin and Vercel routes `/api/*` to the backend. Do not put database credentials in frontend environment variables.
 
-Check `https://your-api.vercel.app/api/health` after deployment. The API project exports its Express app for Vercel Functions and uses the Vercel database-pool lifecycle helper. Keep `.env` files out of Git. TiDB's [Vercel integration guide](https://docs.pingcap.com/tidbcloud/integrate-tidbcloud-with-vercel/) has the connection steps.
+Check `/api/health` on the deployed project to verify the API and database connection. The backend exports its Express app for Vercel Functions and uses the Vercel database-pool lifecycle helper. The frontend calls the public `/api` route, so no service binding is needed. Use `vercel dev` (or `vercel dev --local`) to run and test both services together locally. Keep `.env` files out of Git. TiDB's [Vercel integration guide](https://docs.pingcap.com/tidbcloud/integrate-tidbcloud-with-vercel/) has the connection steps.
 
 ## API
 

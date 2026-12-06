@@ -1,8 +1,7 @@
 import "dotenv/config";
 import pool from "./db/pool.js";
-import { createApp } from "./app.js";
+import app from "./app.js";
 
-const app = createApp(pool);
 export default app;
 
 if (!process.env.VERCEL) {

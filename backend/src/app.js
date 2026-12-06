@@ -1,6 +1,7 @@
 import express from "express";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import pool from "./db/pool.js";
 import { createStudentsRouter } from "./routes/students.js";
 
 export function createApp(pool) {
@@ -56,3 +57,6 @@ export function createApp(pool) {
 
   return app;
 }
+
+const app = createApp(pool);
+export default app;
