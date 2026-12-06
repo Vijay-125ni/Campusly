@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS students (
   first_name VARCHAR(80) NOT NULL,
   last_name VARCHAR(80) NOT NULL,
   email VARCHAR(254) NOT NULL,
+  email_unique VARCHAR(254) GENERATED ALWAYS AS (NULLIF(email, '')) STORED,
   phone VARCHAR(30) NOT NULL,
   course VARCHAR(120) NOT NULL,
   study_year VARCHAR(30) NOT NULL,
@@ -17,7 +18,7 @@ CREATE TABLE IF NOT EXISTS students (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_students_student_id (student_id),
-  UNIQUE KEY uq_students_email (email),
+  UNIQUE KEY uq_students_email (email_unique),
   KEY idx_students_name (last_name, first_name),
   KEY idx_students_course (course)
 );

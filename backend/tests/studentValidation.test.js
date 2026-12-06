@@ -20,17 +20,19 @@ test("trims text and normalizes email", () => {
   assert.equal(values.email, "alex.morgan@example.com");
 });
 
-test("rejects missing required fields, invalid email, and invalid study year", () => {
-  const { errors } = validateStudent({
-    firstName: "",
-    lastName: "",
-    email: "not-an-email",
-    phone: "",
-    course: "",
-    year: "Year 8",
-  });
+test("requires every field and validates supplied values", () => {
+  const empty = validateStudent({});
+  assert.deepEqual(Object.keys(empty.errors).sort(), [
+    "course",
+    "email",
+    "firstName",
+    "lastName",
+    "phone",
+    "year",
+  ]);
 
-  assert.deepEqual(Object.keys(errors).sort(), ["course", "email", "firstName", "lastName", "phone", "year"]);
+  const invalid = validateStudent({ ...validStudent, email: "not-an-email", year: "Year 8" });
+  assert.deepEqual(Object.keys(invalid.errors).sort(), ["email", "year"]);
 });
 
 test("rejects a phone number with too few digits", () => {

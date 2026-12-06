@@ -93,19 +93,35 @@ export function createStudentsRouter(pool) {
     const { values, errors } = validateStudent(req.body);
     if (Object.keys(errors).length) return sendValidationError(res, errors);
 
-    await pool.execute(
-      `UPDATE students
-       SET first_name = ?, last_name = ?, email = ?, phone = ?, course = ?, study_year = ?
-       WHERE id = ?`,
-      [values.firstName, values.lastName, values.email, values.phone, values.course, values.year, id],
+    const [existingRows] = await pool.execute(
+      `SELECT id, student_id, first_name, last_name, email, phone, course, study_year, created_at, updated_at
+       FROM students WHERE id = ?`,
+      [id],
     );
+    if (existingRows.length === 0) return res.status(404).json({ error: "Student not found." });
+
+    const columns = {
+      firstName: "first_name",
+      lastName: "last_name",
+      email: "email",
+      phone: "phone",
+      course: "course",
+      year: "study_year",
+    };
+    const updates = Object.entries(values);
+    if (updates.length) {
+      const assignments = updates.map(([field]) => `${columns[field]} = ?`).join(", ");
+      await pool.execute(
+        `UPDATE students SET ${assignments} WHERE id = ?`,
+        [...updates.map(([, value]) => value), id],
+      );
+    }
 
     const [rows] = await pool.execute(
       `SELECT id, student_id, first_name, last_name, email, phone, course, study_year, created_at, updated_at
        FROM students WHERE id = ?`,
       [id],
     );
-    if (rows.length === 0) return res.status(404).json({ error: "Student not found." });
     return res.json({ data: toStudent(rows[0]) });
   });
 

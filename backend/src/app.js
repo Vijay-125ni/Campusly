@@ -1,11 +1,16 @@
 import express from "express";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createStudentsRouter } from "./routes/students.js";
 
 export function createApp(pool) {
   const app = express();
+  const frontendDirectory = fileURLToPath(new URL("../../dist", import.meta.url));
+  const frontendIndex = fileURLToPath(new URL("../../dist/index.html", import.meta.url));
 
   app.disable("x-powered-by");
   app.use(express.json({ limit: "1mb" }));
+  if (existsSync(frontendIndex)) app.use(express.static(frontendDirectory));
 
   app.get("/api/health", async (_req, res) => {
     await pool.execute("SELECT 1");
@@ -15,6 +20,9 @@ export function createApp(pool) {
   app.use("/api/students", createStudentsRouter(pool));
 
   app.use((req, res) => {
+    if (req.method === "GET" && !req.path.startsWith("/api") && existsSync(frontendIndex)) {
+      return res.sendFile(frontendIndex);
+    }
     return res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
   });
 

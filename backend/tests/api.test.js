@@ -50,17 +50,14 @@ function createFakePool() {
       }
 
       if (sql.startsWith("UPDATE students")) {
-        const [firstName, lastName, email, phone, course, year, id] = params;
+        const assignments = sql.slice("UPDATE students SET ".length, sql.indexOf(" WHERE id = ?")).split(", ");
+        const id = params[params.length - 1];
         const student = students.find((item) => item.id === Number(id));
         if (!student) return [{ affectedRows: 0 }, []];
-        Object.assign(student, {
-          first_name: firstName,
-          last_name: lastName,
-          email,
-          phone,
-          course,
-          study_year: year,
-        });
+        for (const [index, assignment] of assignments.entries()) {
+          const column = assignment.split(" = ")[0];
+          student[column] = params[index];
+        }
         return [{ affectedRows: 1 }, []];
       }
 
@@ -96,6 +93,21 @@ test("student API supports health, validation, search, and the CRUD lifecycle", 
   });
   assert.equal(invalid.status, 400);
   assert.ok((await invalid.json()).details.email);
+
+  const sparseRegistration = await fetch(`${baseUrl}/api/students`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  assert.equal(sparseRegistration.status, 400);
+  assert.deepEqual(Object.keys((await sparseRegistration.json()).details).sort(), [
+    "course",
+    "email",
+    "firstName",
+    "lastName",
+    "phone",
+    "year",
+  ]);
 
   const registration = await fetch(`${baseUrl}/api/students`, {
     method: "POST",
@@ -133,7 +145,9 @@ test("student API supports health, validation, search, and the CRUD lifecycle", 
     }),
   });
   assert.equal(update.status, 200);
-  assert.equal((await update.json()).data.course, "Data Science");
+  const updated = (await update.json()).data;
+  assert.equal(updated.course, "Data Science");
+  assert.equal(updated.firstName, "Jordan");
 
   const deletion = await fetch(`${baseUrl}/api/students/${created.id}`, { method: "DELETE" });
   assert.equal(deletion.status, 204);

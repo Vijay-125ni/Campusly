@@ -1,6 +1,6 @@
 # Student Management API
 
-Standalone Node.js, Express, and MySQL backend. It is intentionally not connected to the React frontend; use Postman to test it manually.
+Express API and MySQL persistence layer for the React student management app.
 
 ## Requirements
 
@@ -16,16 +16,25 @@ Standalone Node.js, Express, and MySQL backend. It is intentionally not connecte
    mysql -u root -p < backend\database\schema.sql
    ```
 
-3. In `backend`, copy `.env.example` to `.env` and set `DB_PASSWORD` to your MySQL password. Keep `.env` private; it is ignored by Git.
-4. Install backend dependencies and run the API:
+3. If upgrading an existing database, run the email index migration once:
+
+   ```bat
+   mysql -u root -p student_management < backend\database\migrations\001_allow_blank_student_email.sql
+   ```
+
+4. In `backend`, copy `.env.example` to `.env` and set `DB_PASSWORD` to your MySQL password. Keep `.env` private; it is ignored by Git.
+5. Install dependencies from the repository root and start the frontend and API in separate terminals:
 
    ```powershell
-   cd backend
    npm install
    npm run dev
    ```
 
-The server checks MySQL connectivity before listening. The API is available at `http://localhost:3001` by default. Change `API_PORT` in `.env` if needed.
+   ```powershell
+   npm run dev:api
+   ```
+
+Open the Vite URL shown in the first terminal (normally `http://localhost:5173`). The dev server proxies `/api` requests to `http://localhost:3001`. The API checks MySQL connectivity before listening.
 
 ## Endpoints
 
@@ -39,7 +48,16 @@ The server checks MySQL connectivity before listening. The API is available at `
 | PUT | `/api/students/:id` | Replace a student's editable details |
 | DELETE | `/api/students/:id` | Delete a student |
 
-POST and PUT require JSON with `firstName`, `lastName`, `email`, `phone`, `course`, and `year`. Valid years are `Year 1`, `Year 2`, `Year 3`, `Year 4`, and `Postgraduate`. Email addresses are unique. Responses use camelCase property names; list responses have the shape `{ "data": [], "count": 0 }`.
+POST and PUT require non-empty `firstName`, `lastName`, `email`, `phone`, `course`, and `year` values. Email addresses are unique, and study years must be `Year 1`, `Year 2`, `Year 3`, `Year 4`, or `Postgraduate`. Responses use camelCase property names; list responses have the shape `{ "data": [], "count": 0 }`.
+
+For a production-style local run, build the frontend and start the API server from the repository root:
+
+```powershell
+npm run build
+npm start
+```
+
+The Express server serves the built frontend and API on the same origin. Configure the database through `backend/.env`.
 
 ## Postman
 

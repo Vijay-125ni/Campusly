@@ -6,36 +6,54 @@ const allowedStudyYears = new Set([
   "Postgraduate",
 ]);
 
+const studentFields = {
+  firstName: { maxLength: 80, label: "First name" },
+  lastName: { maxLength: 80, label: "Last name" },
+  email: { maxLength: 254, label: "Email" },
+  phone: { label: "Phone" },
+  course: { maxLength: 120, label: "Course" },
+  year: { label: "Study year" },
+};
+
 export function validateStudent(input) {
   const errors = {};
-  const values = {
-    firstName: typeof input?.firstName === "string" ? input.firstName.trim() : "",
-    lastName: typeof input?.lastName === "string" ? input.lastName.trim() : "",
-    email: typeof input?.email === "string" ? input.email.trim().toLowerCase() : "",
-    phone: typeof input?.phone === "string" ? input.phone.trim() : "",
-    course: typeof input?.course === "string" ? input.course.trim() : "",
-    year: typeof input?.year === "string" ? input.year.trim() : "",
-  };
+  const values = {};
+  const body = input ?? {};
 
-  if (!values.firstName) errors.firstName = "First name is required.";
-  else if (values.firstName.length > 80) errors.firstName = "First name must be 80 characters or fewer.";
+  for (const [field, { maxLength, label }] of Object.entries(studentFields)) {
+    const rawValue = body[field];
+    if (rawValue !== undefined && typeof rawValue !== "string") {
+      errors[field] = `${label} must be a string.`;
+      continue;
+    }
 
-  if (!values.lastName) errors.lastName = "Last name is required.";
-  else if (values.lastName.length > 80) errors.lastName = "Last name must be 80 characters or fewer.";
+    const value = typeof rawValue === "string" ? rawValue.trim() : "";
+    values[field] = field === "email" ? value.toLowerCase() : value;
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email) || values.email.length > 254) {
-    errors.email = "A valid email address is required.";
+    if (!value) {
+      errors[field] = `${label} is required.`;
+      continue;
+    }
+
+    if (maxLength && value.length > maxLength) {
+      errors[field] = `${label} must be ${maxLength} characters or fewer.`;
+    }
   }
 
-  const phoneDigits = values.phone.replace(/\D/g, "");
-  if (!/^[+\d\s().-]+$/.test(values.phone) || phoneDigits.length < 7 || phoneDigits.length > 15) {
-    errors.phone = "Enter a valid phone number with 7 to 15 digits.";
+  if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
+    errors.email = "Enter a valid email address.";
   }
 
-  if (!values.course) errors.course = "Course is required.";
-  else if (values.course.length > 120) errors.course = "Course must be 120 characters or fewer.";
+  if (values.phone) {
+    const phoneDigits = values.phone.replace(/\D/g, "");
+    if (!/^[+\d\s().-]+$/.test(values.phone) || phoneDigits.length < 7 || phoneDigits.length > 15) {
+      errors.phone = "Enter a valid phone number with 7 to 15 digits.";
+    }
+  }
 
-  if (!allowedStudyYears.has(values.year)) errors.year = "Choose a valid study year.";
+  if (values.year && !allowedStudyYears.has(values.year)) {
+    errors.year = "Choose a valid study year.";
+  }
 
   return { values, errors };
 }

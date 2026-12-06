@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
-
-const STORAGE_KEY = "student-management-records";
+import React, { useEffect, useState } from "react";
+import { createStudent, deleteStudent as removeStudent, listStudents, updateStudent } from "./api.js";
 
 const initialForm = {
   firstName: "",
@@ -76,14 +75,14 @@ function StudentRow({ student, onEdit, onDelete }) {
       <td>
         <div className="student-cell">
           <div className="student-identity">
-            <strong>{student.firstName} {student.lastName}</strong>
+            <strong>{[student.firstName, student.lastName].filter(Boolean).join(" ") || "Unnamed student"}</strong>
             <span>{student.studentId}</span>
           </div>
         </div>
       </td>
-      <td><span className="student-email">{student.email}</span></td>
-      <td><span className="course-pill">{student.course}</span></td>
-      <td>{student.year}</td>
+      <td><span className="student-email">{student.email || "-"}</span></td>
+      <td><span className="course-pill">{student.course || "-"}</span></td>
+      <td>{student.year || "-"}</td>
       <td><span className="status-pill">Enrolled</span></td>
       <td className="actions-cell">
         <button className="text-action" onClick={() => onEdit(student)}>Edit</button>
@@ -95,14 +94,16 @@ function StudentRow({ student, onEdit, onDelete }) {
 
 function StudentForm({ student, onSubmit, onClose }) {
   const [values, setValues] = useState(student ? {
-    firstName: student.firstName,
-    lastName: student.lastName,
-    email: student.email,
-    phone: student.phone,
-    course: student.course,
-    year: student.year,
+    firstName: student.firstName || "",
+    lastName: student.lastName || "",
+    email: student.email || "",
+    phone: student.phone || "",
+    course: student.course || "",
+    year: student.year || "",
   } : initialForm);
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   function updateField(event) {
     const { name, value } = event.target;
@@ -110,20 +111,29 @@ function StudentForm({ student, onSubmit, onClose }) {
     setErrors((current) => ({ ...current, [name]: "" }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const nextErrors = {};
     if (!values.firstName.trim()) nextErrors.firstName = "Enter the student’s first name.";
     if (!values.lastName.trim()) nextErrors.lastName = "Enter the student’s last name.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) nextErrors.email = "Enter a valid email address.";
+    if (!values.email.trim()) nextErrors.email = "Enter an email address.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) nextErrors.email = "Enter a valid email address.";
     if (!values.phone.trim()) nextErrors.phone = "Enter a phone number.";
     if (!values.course) nextErrors.course = "Choose a course.";
     if (!values.year) nextErrors.year = "Choose a study year.";
-    if (Object.keys(nextErrors).length) {
-      setErrors(nextErrors);
-      return;
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) return;
+
+    setFormError("");
+    setIsSaving(true);
+    try {
+      await onSubmit(values);
+    } catch (error) {
+      setErrors(error.details || {});
+      setFormError(error.message);
+    } finally {
+      setIsSaving(false);
     }
-    onSubmit(values);
   }
 
   return (
@@ -140,30 +150,31 @@ function StudentForm({ student, onSubmit, onClose }) {
           <button className="menu-close" type="button" onClick={onClose}>Close</button>
         </div>
         <form onSubmit={handleSubmit} noValidate>
+          {formError && <div className="storage-alert" role="alert">{formError}</div>}
           <div className="form-grid">
             <label className="field">
               <span>First name <b>*</b></span>
-              <input autoFocus name="firstName" value={values.firstName} onChange={updateField} placeholder="Enter first name" aria-invalid={Boolean(errors.firstName)} />
+              <input autoFocus required name="firstName" value={values.firstName} onChange={updateField} placeholder="Enter first name" aria-invalid={Boolean(errors.firstName)} />
               {errors.firstName && <small className="field-error">{errors.firstName}</small>}
             </label>
             <label className="field">
               <span>Last name <b>*</b></span>
-              <input name="lastName" value={values.lastName} onChange={updateField} placeholder="Enter last name" aria-invalid={Boolean(errors.lastName)} />
+              <input required name="lastName" value={values.lastName} onChange={updateField} placeholder="Enter last name" aria-invalid={Boolean(errors.lastName)} />
               {errors.lastName && <small className="field-error">{errors.lastName}</small>}
             </label>
             <label className="field">
               <span>Email address <b>*</b></span>
-              <input type="email" name="email" value={values.email} onChange={updateField} placeholder="Enter email address" aria-invalid={Boolean(errors.email)} />
+              <input required type="email" name="email" value={values.email} onChange={updateField} placeholder="Enter email address" aria-invalid={Boolean(errors.email)} />
               {errors.email && <small className="field-error">{errors.email}</small>}
             </label>
             <label className="field">
               <span>Phone number <b>*</b></span>
-              <input type="tel" name="phone" value={values.phone} onChange={updateField} placeholder="Enter phone number" aria-invalid={Boolean(errors.phone)} />
+              <input required type="tel" name="phone" value={values.phone} onChange={updateField} placeholder="Enter phone number" aria-invalid={Boolean(errors.phone)} />
               {errors.phone && <small className="field-error">{errors.phone}</small>}
             </label>
             <label className="field">
               <span>Course <b>*</b></span>
-              <select name="course" value={values.course} onChange={updateField} aria-invalid={Boolean(errors.course)}>
+              <select required name="course" value={values.course} onChange={updateField} aria-invalid={Boolean(errors.course)}>
                 <option value="">Select a course</option>
                 {courses.map((course) => <option key={course} value={course}>{course}</option>)}
               </select>
@@ -171,7 +182,7 @@ function StudentForm({ student, onSubmit, onClose }) {
             </label>
             <label className="field">
               <span>Study year <b>*</b></span>
-              <select name="year" value={values.year} onChange={updateField} aria-invalid={Boolean(errors.year)}>
+              <select required name="year" value={values.year} onChange={updateField} aria-invalid={Boolean(errors.year)}>
                 <option value="">Select study year</option>
                 {["Year 1", "Year 2", "Year 3", "Year 4", "Postgraduate"].map((year) => <option key={year} value={year}>{year}</option>)}
               </select>
@@ -182,7 +193,9 @@ function StudentForm({ student, onSubmit, onClose }) {
             <span><b>*</b> Required fields</span>
             <div className="form-actions">
               <button type="button" className="button button-secondary" onClick={onClose}>Cancel</button>
-              <button type="submit" className="button button-primary">{student ? "Save changes" : "Add student"}</button>
+              <button type="submit" className="button button-primary" disabled={isSaving}>
+                {isSaving ? "Saving..." : student ? "Save changes" : "Add student"}
+              </button>
             </div>
           </div>
         </form>
@@ -198,34 +211,30 @@ function App() {
   const [modalStudent, setModalStudent] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
-  const [storageError, setStorageError] = useState("");
+  const [apiError, setApiError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (!Array.isArray(parsed)) throw new Error("Saved student data has an invalid format.");
-        setStudents(parsed);
+    const controller = new AbortController();
+    setLoading(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        setStudents(await listStudents(query, controller.signal));
+        setApiError("");
+      } catch (error) {
+        if (error.name !== "AbortError") setApiError(error.message);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
-    } catch (error) {
-      setStorageError(`Could not load saved student records: ${error.message}`);
-    } finally {
-      setReady(true);
-    }
-  }, []);
+    }, query ? 250 : 0);
 
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
-      setStorageError("");
-    } catch (error) {
-      setStorageError(`Could not save student records: ${error.message}`);
-    }
-  }, [students, ready]);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, refreshKey]);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -233,17 +242,7 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const visibleStudents = useMemo(() => {
-    const search = query.trim().toLowerCase();
-    if (!search) return students;
-    return students.filter((student) => [
-      student.firstName,
-      student.lastName,
-      student.email,
-      student.studentId,
-      student.course,
-    ].some((value) => value.toLowerCase().includes(search)));
-  }, [students, query]);
+  const visibleStudents = students;
 
   const thisMonthCount = students.filter((student) => {
     const created = new Date(student.createdAt);
@@ -251,31 +250,30 @@ function App() {
     return created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear();
   }).length;
 
-  function saveStudent(values) {
+  async function saveStudent(values) {
     if (modalStudent) {
-      setStudents((current) => current.map((student) =>
-        student.id === modalStudent.id ? { ...student, ...values } : student,
-      ));
+      await updateStudent(modalStudent.id, values);
       setNotice("Student details updated.");
     } else {
-      const now = new Date();
-      const studentId = `STU-${now.getFullYear()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-      setStudents((current) => [{
-        ...values,
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        studentId,
-        createdAt: now.toISOString(),
-      }, ...current]);
+      await createStudent(values);
       setNotice("Student registered successfully.");
     }
     setIsCreating(false);
     setModalStudent(null);
+    setRefreshKey((current) => current + 1);
   }
 
-  function deleteStudent(student) {
-    if (!window.confirm(`Delete ${student.firstName} ${student.lastName} from student records? This cannot be undone.`)) return;
-    setStudents((current) => current.filter((entry) => entry.id !== student.id));
-    setNotice("Student record deleted.");
+  async function deleteStudent(student) {
+    const name = [student.firstName, student.lastName].filter(Boolean).join(" ") || student.studentId;
+    if (!window.confirm(`Delete ${name} from student records? This cannot be undone.`)) return;
+    setApiError("");
+    try {
+      await removeStudent(student.id);
+      setStudents((current) => current.filter((entry) => entry.id !== student.id));
+      setNotice("Student record deleted.");
+    } catch (error) {
+      setApiError(error.message);
+    }
   }
 
   const isStudentsPage = activePage === "Students";
@@ -304,18 +302,23 @@ function App() {
                 <div>
                   <div className="eyebrow">STUDENT DIRECTORY</div>
                   <h1>Students <span className="count-badge">{students.length}</span></h1>
-                  <p className="page-subtitle">A Student Mangement System. This helps you manage your student records.</p>
+                  <p className="page-subtitle">Manage student registrations and records in one place.</p>
                   <p className="page-subtitle">You can Add, Edit, and Delete student records.</p>
                 </div>
                 <button className="button button-primary add-button" onClick={() => setIsCreating(true)}>Register student</button>
               </section>
 
-              {storageError && <div className="storage-alert" role="alert">{storageError}</div>}
+              {apiError && (
+                <div className="storage-alert" role="alert">
+                  {apiError}{" "}
+                  <button className="text-action" onClick={() => setRefreshKey((current) => current + 1)}>Retry</button>
+                </div>
+              )}
 
               <section className="summary-grid" aria-label="Student summary">
                 <SummaryCard label="Total students" value={students.length.toLocaleString()} detail="Registered in your directory" />
                 <SummaryCard label="Enrolled" value={students.length.toLocaleString()} detail="Currently active students" />
-                <SummaryCard label="Courses" value={new Set(students.map((student) => student.course)).size.toLocaleString()} detail="Courses represented" />
+                <SummaryCard label="Courses" value={new Set(students.map((student) => student.course).filter(Boolean)).size.toLocaleString()} detail="Courses represented" />
                 <SummaryCard label="Added this month" value={thisMonthCount.toLocaleString()} detail="New student registrations" />
               </section>
 
@@ -337,17 +340,21 @@ function App() {
                   </div>
                 </div>
                 <div className="table-scroll">
-                  <table>
-                    <thead>
-                      <tr><th>STUDENT</th><th>EMAIL ADDRESS</th><th>COURSE</th><th>YEAR</th><th>STATUS</th><th><span className="visually-hidden">Actions</span></th></tr>
-                    </thead>
-                    <tbody>
-                      {visibleStudents.map((student) => (
-                        <StudentRow key={student.id} student={student} onEdit={setModalStudent} onDelete={deleteStudent} />
-                      ))}
-                    </tbody>
-                  </table>
-                  {visibleStudents.length === 0 && (
+                  {loading && visibleStudents.length === 0 ? (
+                    <div className="empty-state" role="status"><p>Loading student records...</p></div>
+                  ) : (
+                    <table>
+                      <thead>
+                        <tr><th>STUDENT</th><th>EMAIL ADDRESS</th><th>COURSE</th><th>YEAR</th><th>STATUS</th><th><span className="visually-hidden">Actions</span></th></tr>
+                      </thead>
+                      <tbody>
+                        {visibleStudents.map((student) => (
+                          <StudentRow key={student.id} student={student} onEdit={setModalStudent} onDelete={deleteStudent} />
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {!loading && !apiError && visibleStudents.length === 0 && (
                     <div className="empty-state">
                       <h3>{query ? "No students found" : "Your student list starts here"}</h3>
                       <p>{query ? "Try a different name, email, student ID, or course." : "Register your first student to keep their details organized in one place."}</p>
