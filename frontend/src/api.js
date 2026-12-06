@@ -1,7 +1,9 @@
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+
 async function request(path, { signal, ...options } = {}) {
   let response;
   try {
-    response = await fetch(path, {
+    response = await fetch(`${apiBaseUrl}${path}`, {
       ...options,
       signal,
       headers: {

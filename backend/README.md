@@ -1,32 +1,27 @@
 # Student Management API
 
-Express API and MySQL persistence layer for the React student management app.
+Express API and MySQL-compatible persistence layer for the React student management app.
 
 ## Requirements
 
 - Node.js 20 or newer
-- MySQL Server 8 or newer
+- MySQL Server 8 or newer, or TiDB Cloud
 
 ## Setup
 
-1. Start the MySQL Server service.
-2. From the repository root, create the database and table using MySQL Workbench, or run this in Command Prompt:
+1. Start MySQL or TiDB Cloud.
+2. From the repository root, create the database and table using a SQL client, or run this in Command Prompt:
 
    ```bat
    mysql -u root -p < backend\database\schema.sql
    ```
 
-3. If upgrading an existing database, run the email index migration once:
-
-   ```bat
-   mysql -u root -p student_management < backend\database\migrations\001_allow_blank_student_email.sql
-   ```
-
-4. In `backend`, copy `.env.example` to `.env` and set `DB_PASSWORD` to your MySQL password. Keep `.env` private; it is ignored by Git.
-5. Install dependencies from the repository root and start the frontend and API in separate terminals:
+3. In `backend`, copy `.env.example` to `.env` and set the database credentials. For TiDB Cloud, set the `TIDB_*` variables and `TIDB_ENABLE_SSL=true`. Keep `.env` private; it is ignored by Git.
+4. Install dependencies from the repository root and start the frontend and API in separate terminals:
 
    ```powershell
-   npm install
+   npm install --prefix frontend
+   npm --prefix backend install
    npm run dev
    ```
 

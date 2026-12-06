@@ -5,11 +5,27 @@ import { createStudentsRouter } from "./routes/students.js";
 
 export function createApp(pool) {
   const app = express();
-  const frontendDirectory = fileURLToPath(new URL("../../dist", import.meta.url));
-  const frontendIndex = fileURLToPath(new URL("../../dist/index.html", import.meta.url));
+  const frontendDirectory = fileURLToPath(new URL("../../frontend/dist", import.meta.url));
+  const frontendIndex = fileURLToPath(new URL("../../frontend/dist/index.html", import.meta.url));
+  const allowedOrigins = new Set(
+    (process.env.FRONTEND_ORIGINS || "").split(",").map((origin) => origin.trim()).filter(Boolean),
+  );
 
   app.disable("x-powered-by");
   app.use(express.json({ limit: "1mb" }));
+  app.use((req, res, next) => {
+    const origin = req.get("origin");
+    if (origin && allowedOrigins.has(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    }
+    if (req.method === "OPTIONS") {
+      return res.sendStatus(!origin || allowedOrigins.has(origin) ? 204 : 403);
+    }
+    return next();
+  });
   if (existsSync(frontendIndex)) app.use(express.static(frontendDirectory));
 
   app.get("/api/health", async (_req, res) => {

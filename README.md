@@ -5,30 +5,26 @@ A React and Vite frontend backed by an Express API and MySQL database. Student r
 ## Requirements
 
 - Node.js 20 or newer
-- MySQL Server 8 or newer
+- MySQL Server 8 or newer, or TiDB Cloud
 
-## Configure MySQL
+## Configure the database
 
-From the repository root, initialize the database and table:
+From the repository root, create the database and table on your MySQL-compatible server:
 
 ```powershell
 mysql -u root -p < backend\database\schema.sql
 ```
 
-Copy `backend\.env.example` to `backend\.env`, then set the MySQL password and confirm the database settings. Keep `.env` private.
+For TiDB Cloud, run the schema in its SQL editor or connect with the host, port, username, and TLS settings from its **Connect** dialog. The schema creates the `student_management` database.
 
-If upgrading a database created with the earlier schema, run this once instead of rerunning the schema:
-
-```powershell
-mysql -u root -p student_management < backend\database\migrations\001_allow_blank_student_email.sql
-```
+Copy `backend\.env.example` to `backend\.env` and set your database credentials. For local MySQL, use the `DB_*` values. For TiDB Cloud, use `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD`, and `TIDB_DATABASE=student_management`, and set `TIDB_ENABLE_SSL=true`. Keep `.env` private. Existing local MySQL data is not copied automatically; export/import it separately if you need to keep it.
 
 ## Run locally
 
-Install the frontend and backend dependencies:
+Install frontend and backend dependencies in their respective folders:
 
 ```powershell
-npm install
+npm install --prefix frontend
 npm --prefix backend install
 ```
 
@@ -53,7 +49,25 @@ npm run build
 npm start
 ```
 
-For external deployment, provide a reachable MySQL database and the `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and `API_PORT` environment variables to the backend host. Build the frontend as part of deployment before starting the API.
+For external deployment, configure the database connection variables on the backend host. Build the frontend as part of deployment before starting the API.
+
+## Deploy with Vercel
+
+This repository is configured as two Vercel projects from the same Git repository: the Vite frontend with `frontend` as its project root and the Express API with `backend` as its project root. Use a TiDB Cloud Starter or Essential cluster; a local database at `localhost` is not reachable by deployed functions.
+
+1. Create a TiDB Cloud Starter or Essential cluster and a database named `student_management`. Apply `backend\database\schema.sql` to that cluster.
+2. In Vercel, import the repository for the API project and set **Root Directory** to `backend`. Vercel detects the Express app exported from `src\server.js`.
+3. Add the TiDB Cloud integration to the API project only. Choose **General**, select the cluster and `student_management` database, and confirm it created `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD`, and `TIDB_DATABASE`.
+4. Add these variables to the API project for Production and Preview:
+   - `TIDB_ENABLE_SSL=true` (required for TiDB Cloud Starter/Essential public connections)
+   - `FRONTEND_ORIGINS` with the exact deployed frontend origin, such as `https://your-frontend.vercel.app`
+   - `DB_CONNECTION_LIMIT` set to a small per-function pool size, such as `3`
+5. Deploy the API and copy its deployment origin, for example `https://your-api.vercel.app`.
+6. Create a second Vercel project from the same repository with **Root Directory** set to `frontend`. `frontend\vercel.json` configures the Vite build and `dist` output.
+7. Set `VITE_API_BASE_URL` in the frontend project to the API origin, with no trailing slash, then deploy. This value is public; do not put database credentials in frontend environment variables.
+8. If the frontend URL changes, update `FRONTEND_ORIGINS` on the API project and redeploy it. Add each Preview origin that should be allowed.
+
+Check `https://your-api.vercel.app/api/health` after deployment. The API project exports its Express app for Vercel Functions and uses the Vercel database-pool lifecycle helper. Keep `.env` files out of Git. TiDB's [Vercel integration guide](https://docs.pingcap.com/tidbcloud/integrate-tidbcloud-with-vercel/) has the connection steps.
 
 ## API
 

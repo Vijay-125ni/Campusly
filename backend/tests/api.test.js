@@ -155,3 +155,35 @@ test("student API supports health, validation, search, and the CRUD lifecycle", 
   const missing = await fetch(`${baseUrl}/api/students/${created.id}`);
   assert.equal(missing.status, 404);
 });
+
+test("API CORS allows the configured frontend origin", async (t) => {
+  const previousOrigins = process.env.FRONTEND_ORIGINS;
+  process.env.FRONTEND_ORIGINS = "https://campusly.example";
+  const app = createApp(createFakePool());
+  if (previousOrigins === undefined) delete process.env.FRONTEND_ORIGINS;
+  else process.env.FRONTEND_ORIGINS = previousOrigins;
+
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  const allowed = await fetch(`${baseUrl}/api/students`, {
+    method: "OPTIONS",
+    headers: {
+      origin: "https://campusly.example",
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "content-type",
+    },
+  });
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "https://campusly.example");
+
+  const blocked = await fetch(`${baseUrl}/api/students`, {
+    method: "OPTIONS",
+    headers: { origin: "https://untrusted.example" },
+  });
+  assert.equal(blocked.status, 403);
+});
