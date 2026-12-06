@@ -8,3 +8,9 @@ coverage/
 .idea/
 *.swp
 *.swo
+
+.env
+node_modules/
+npm-debug.log*
+.postman
+postman

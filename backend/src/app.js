@@ -1,0 +1,34 @@
+import express from "express";
+import { createStudentsRouter } from "./routes/students.js";
+
+export function createApp(pool) {
+  const app = express();
+
+  app.disable("x-powered-by");
+  app.use(express.json({ limit: "1mb" }));
+
+  app.get("/api/health", async (_req, res) => {
+    await pool.execute("SELECT 1");
+    return res.json({ status: "ok", database: "connected" });
+  });
+
+  app.use("/api/students", createStudentsRouter(pool));
+
+  app.use((req, res) => {
+    return res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
+  });
+
+  app.use((error, _req, res, _next) => {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ error: "A student with that student ID or email address already exists." });
+    }
+    if (error.type === "entity.parse.failed") {
+      return res.status(400).json({ error: "Request body must contain valid JSON." });
+    }
+
+    console.error("API request failed:", error);
+    return res.status(500).json({ error: "An unexpected server error occurred." });
+  });
+
+  return app;
+}
